@@ -4,18 +4,18 @@
 // Refresh: run `npm run sync-atlas` or any `npm run build` (prebuild hook).
 
 export const ATLAS_STATS = {
-  "facilities": 3409,
+  "facilities": 3577,
   "states": 50,
   "hasDc": true,
   "territories": 4,
   "jurisdictions": 55,
   "coverage": "50 states, DC and 4 territories",
-  "operationalMw": 76187,
-  "operationalGw": 76.2,
-  "underConstructionMw": 140164,
-  "underConstructionGw": 140.2,
-  "plannedMw": 561583,
-  "plannedGw": 561.6,
+  "operationalMw": 80079,
+  "operationalGw": 80.1,
+  "underConstructionMw": 136537,
+  "underConstructionGw": 136.5,
+  "plannedMw": 581304,
+  "plannedGw": 581.3,
   "stack": "Next.js 16 · React 19 · TypeScript · MapLibre GL · Neon Postgres · Drizzle · Vercel",
   "license": "CC BY 4.0"
 };

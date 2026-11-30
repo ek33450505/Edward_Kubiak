@@ -4,15 +4,15 @@
 // Refresh: run `npm run sync-points` or any `npm run build` (prebuild hook).
 
 export const ATLAS_POINTS = {
-  "asOf": "2026-11-23",
-  "count": 3113,
+  "asOf": "2026-11-30",
+  "count": 3260,
   "w": 2000,
   "h": 1302,
   "byStatus": {
-    "operational": 1393,
-    "under_construction": 361,
-    "permitted": 292,
-    "proposed": 863,
-    "cancelled": 204
+    "operational": 1465,
+    "under_construction": 368,
+    "permitted": 293,
+    "proposed": 918,
+    "cancelled": 216
   }
 };
