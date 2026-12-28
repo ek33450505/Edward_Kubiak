@@ -4,14 +4,14 @@
 // Refresh: run `npm run sync-stats` or any `npm run build` (prebuild hook).
 
 export const CAST_STATS = {
-  "version": "v10.9.1",
+  "version": "v10.14.0",
   "agents": 27,
-  "tests": 4921,
+  "tests": 4966,
   "packages": 9,
   "commands": 14,
   "skills": 15,
   "tables": 46,
-  "updated": "2026-11-22"
+  "updated": "2026-12-27"
 };
 
 export const CAST_DESKTOP_STATS = {

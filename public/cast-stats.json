@@ -1,14 +1,14 @@
 {
-  "version": "v10.9.1",
+  "version": "v10.14.0",
   "agents": 27,
-  "tests": 4921,
+  "tests": 4966,
   "packages": 9,
   "commands": 14,
   "skills": 15,
   "tables": 46,
-  "updated": "2026-11-22",
-  "versionTag": "v10.9.1",
-  "test_files": 265,
+  "updated": "2026-12-27",
+  "versionTag": "v10.14.0",
+  "test_files": 259,
   "_source": "https://raw.githubusercontent.com/ek33450505/claude-agent-team/main/cast-stats.json",
   "_generator": "scripts/gen-cast-stats.sh"
 }
