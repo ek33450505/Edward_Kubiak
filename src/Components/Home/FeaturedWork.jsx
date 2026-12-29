@@ -134,9 +134,9 @@ export default function FeaturedWork() {
                   <source srcSet="/media/compute-atlas.webp" type="image/webp" />
                   <img
                     src="/media/compute-atlas.png"
-                    alt="Compute Atlas homepage: a map of U.S. data centers colored by build status"
-                    width="1600"
-                    height="1000"
+                    alt={atlas.heroImageAlt}
+                    width="1424"
+                    height="890"
                     loading="lazy"
                     decoding="async"
                     className="h-auto w-full rounded border border-border"

@@ -1,4 +1,9 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
+import { execFile } from "node:child_process";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
 
 import { FALLBACK, deriveAtlasStats, isValidRaw, selectSource } from "./sync-atlas-stats.mjs";
 
@@ -59,7 +64,7 @@ describe("deriveAtlasStats coverage", () => {
     expect(result.hasDc).toBe(false);
     expect(result.territories).toBe(0);
     expect(result.jurisdictions).toBe(55);
-    expect(result.coverage).toBe("55 U.S. jurisdictions");
+    expect(result.coverage).toBe("55 jurisdictions");
   });
 });
 
@@ -133,12 +138,112 @@ describe("isValidRaw", () => {
     ["lowercase code", { ...VALID, stateCodes: ["al"] }],
     ["3-letter code", { ...VALID, stateCodes: ["USA"] }],
     ["non-string code", { ...VALID, stateCodes: [12] }],
-    ["unknown code", { ...VALID, stateCodes: [...VALID.stateCodes.slice(1), "ZZ"] }],
     ["duplicate code", { ...VALID, stateCodes: VALID.stateCodes.map((c, i) => (i === 1 ? VALID.stateCodes[0] : c)) }],
     ["length mismatch", { ...VALID, stateCodes: VALID.stateCodes.slice(1) }],
   ])("rejects %s", (_label, raw) => {
     expect(isValidRaw(raw)).toBe(false);
   });
+});
+
+// The live feed on 2026-12-29: 50 states + DC + GU, PR, VI + 9 provinces and NT.
+const PROVINCES = ["AB", "BC", "MB", "NB", "NL", "NS", "ON", "QC", "SK"];
+const WITH_CANADA = [...FIFTY, "DC", "GU", "PR", "VI", ...PROVINCES, "NT"];
+const CANADA = { ...RAW, states: WITH_CANADA.length, stateCodes: WITH_CANADA };
+
+describe("Canada coverage", () => {
+  it("accepts a feed with Canadian province and territory codes", () => {
+    expect(isValidRaw(CANADA)).toBe(true);
+    expect(selectSource(CANADA, VALID, VALID).source).toBe("canonical");
+  });
+
+  it("accepts an unknown but well-formed code", () => {
+    expect(isValidRaw({ ...VALID, stateCodes: [...VALID.stateCodes.slice(1), "ZZ"] })).toBe(true);
+  });
+
+  it("splits U.S. and Canadian jurisdictions", () => {
+    const result = deriveAtlasStats(CANADA);
+    expect(result).toMatchObject({
+      states: 50,
+      hasDc: true,
+      territories: 3,
+      canadianProvinces: 9,
+      canadianTerritories: 1,
+      jurisdictions: 64,
+      coverage: "50 states, DC, 3 U.S. territories, 9 Canadian provinces and 1 Canadian territory",
+    });
+  });
+
+  it("uses singular and plural and leaves out zero parts", () => {
+    const one = deriveAtlasStats({ ...RAW, states: 52, stateCodes: [...FIFTY, "PR", "ON"] });
+    expect(one.coverage).toBe("50 states, 1 U.S. territory and 1 Canadian province");
+    const territories = deriveAtlasStats({ ...RAW, states: 52, stateCodes: [...FIFTY, "YT", "NU"] });
+    expect(territories.coverage).toBe("50 states and 2 Canadian territories");
+  });
+
+  it("reports zero Canadian counts on U.S.-only and conservative input", () => {
+    for (const raw of [VALID, RAW]) {
+      expect(deriveAtlasStats(raw)).toMatchObject({ canadianProvinces: 0, canadianTerritories: 0 });
+    }
+  });
+
+  it("takes the conservative path when any code is unknown", () => {
+    const result = deriveAtlasStats({ ...RAW, states: 52, stateCodes: [...FIFTY, "DC", "ZZ"] });
+    expect(result.states).toBeNull();
+    expect(result.coverage).toBe("52 jurisdictions");
+  });
+});
+
+describe("feed warnings", () => {
+  const cleanups = [];
+  afterEach(async () => {
+    while (cleanups.length) await cleanups.pop()();
+  });
+
+  // Runs a throwaway copy of the script against a local server serving `feed`.
+  // A null feed points it at a closed port instead.
+  async function runSync(feed, githubActions) {
+    const server = http.createServer((_req, res) => res.end(JSON.stringify(feed)));
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const url = `http://127.0.0.1:${server.address().port}/`;
+    const close = () => new Promise((resolve) => server.close(resolve));
+    if (feed === null) await close();
+    else cleanups.push(close);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "atlas-warn-"));
+    cleanups.push(() => fs.rmSync(dir, { recursive: true, force: true }));
+    fs.mkdirSync(path.join(dir, "scripts", "lib"), { recursive: true });
+    fs.mkdirSync(path.join(dir, "public"));
+    fs.mkdirSync(path.join(dir, "src", "data"), { recursive: true });
+    for (const f of ["sync-atlas-stats.mjs", "lib/fetch-json.mjs", "lib/direct-invocation.mjs"]) {
+      fs.copyFileSync(path.resolve("scripts", f), path.join(dir, "scripts", f));
+    }
+    const env = { ...process.env, ATLAS_STATS_URL: url, GITHUB_ACTIONS: githubActions };
+    return new Promise((resolve) => {
+      execFile(process.execPath, [path.join(dir, "scripts", "sync-atlas-stats.mjs")], { env, timeout: 30000 },
+        (_err, stdout, stderr) => resolve({ stdout, stderr }));
+    });
+  }
+
+  const withUnknown = { ...VALID, stateCodes: [...VALID.stateCodes.slice(2), "YT", "ZZ"] };
+
+  it.each([
+    ["a rejected feed", { count: 0 }, "Atlas stats rejected", /failed validation/],
+    ["an unreachable feed", null, "Atlas stats unreachable", /canonical unreachable/],
+    ["an accepted feed with an unknown code", withUnknown, "Atlas stats unknown codes", /unknown jurisdiction codes?: ZZ\b/],
+  ])("warns about %s, as an annotation only on GitHub Actions", async (_label, feed, title, text) => {
+    const actions = await runSync(feed, "true");
+    const line = actions.stdout.split("\n").find((l) => l.startsWith(`::warning title=${title}::`));
+    expect(line).toMatch(text);
+
+    const local = await runSync(feed, "");
+    expect(local.stdout + local.stderr).not.toContain("::warning");
+    expect(local.stderr).toMatch(text);
+  }, 60000);
+
+  it("does not warn about a feed whose codes are all known", async () => {
+    const { stdout, stderr } = await runSync(VALID, "true");
+    expect(stdout).toContain("using source: canonical");
+    expect(stdout + stderr).not.toContain("::warning");
+  }, 40000);
 });
 
 describe("selectSource", () => {
@@ -158,7 +263,7 @@ describe("selectSource", () => {
   });
 
   it.each([
-    ["unknown code", { ...VALID, stateCodes: [...VALID.stateCodes.slice(1), "ZZ"] }],
+    ["3-letter code among valid ones", { ...VALID, stateCodes: [...VALID.stateCodes.slice(1), "ZZZ"] }],
     ["duplicate code", { ...VALID, stateCodes: VALID.stateCodes.map((c, i) => (i === 1 ? VALID.stateCodes[0] : c)) }],
     ["length mismatch", { ...VALID, stateCodes: VALID.stateCodes.slice(1) }],
   ])("falls to base for canonical with %s", (_label, canonical) => {
@@ -177,6 +282,6 @@ describe("deriveAtlasStats unrecognised codes", () => {
   it("takes the conservative path when no code is recognised", () => {
     const result = deriveAtlasStats({ ...RAW, states: 2, stateCodes: ["ZZ", "QQ"] });
     expect(result.states).toBeNull();
-    expect(result.coverage).toBe("2 U.S. jurisdictions");
+    expect(result.coverage).toBe("2 jurisdictions");
   });
 });

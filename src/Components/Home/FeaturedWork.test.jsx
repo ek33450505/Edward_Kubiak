@@ -66,10 +66,10 @@ describe('FeaturedWork — card order', () => {
 
   it('serves the Compute Atlas screenshot with webp source, png fallback, and alt text', () => {
     const { container } = renderFeaturedWork();
-    const img = screen.getByRole('img', { name: /map of U\.S\. data centers/i });
+    const img = screen.getByRole('img', { name: /engraved relief map of the United States/i });
     expect(img).toHaveAttribute('src', '/media/compute-atlas.png');
-    expect(img).toHaveAttribute('width', '1600');
-    expect(img).toHaveAttribute('height', '1000');
+    expect(img).toHaveAttribute('width', '1424');
+    expect(img).toHaveAttribute('height', '890');
     expect(container.querySelector('source[srcset="/media/compute-atlas.webp"]')).toBeInTheDocument();
   });
 

@@ -183,11 +183,12 @@ describe('ProjectDetail — a11y structure (compute-atlas)', () => {
     });
   });
 
-  it('declares the hero at its real 1600x1000 size', () => {
+  it('declares the hero at its real 1424x890 size, with the alt text from the project data', () => {
     const { container } = renderProject('compute-atlas');
     const img = container.querySelector('picture img');
-    expect(img).toHaveAttribute('width', '1600');
-    expect(img).toHaveAttribute('height', '1000');
+    expect(img).toHaveAttribute('width', '1424');
+    expect(img).toHaveAttribute('height', '890');
+    expect(img.getAttribute('alt')).toMatch(/^Compute Atlas homepage on 25 December 2026/);
   });
 
   it('names the GitHub link with its visible word order', () => {

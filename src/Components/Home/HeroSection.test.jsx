@@ -9,6 +9,10 @@ import { ATLAS_STATS } from "../../data/atlasStats";
 import { ATLAS_POINTS } from "../../data/atlasPoints";
 import { statusLabel } from "../../lib/facilityField";
 
+// "2026-11-30" -> "30 Nov 2026", read in UTC so the day can't shift with the runner's zone.
+const [year, month, day] = ATLAS_POINTS.asOf.split("-").map(Number);
+const snapshotDate = `${day} ${"Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[month - 1]} ${year}`;
+
 const renderHero = () => render(<MemoryRouter><HeroSection /></MemoryRouter>);
 
 describe("HeroSection", () => {
@@ -48,9 +52,22 @@ describe("HeroSection — facility-field slot", () => {
     expect(screen.getByText(`${ATLAS_STATS.facilities.toLocaleString("en-US")} facilities`)).toBeInTheDocument();
   });
 
+  it("says the map is a dated U.S.-only snapshot, visibly, outside the hidden slot", () => {
+    renderHero();
+    const note = screen.getByText(`Map: U.S. sites, ${snapshotDate}`);
+    expect(note).not.toHaveClass("sr-only");
+    expect(note.closest('[aria-hidden="true"]')).toBeNull();
+  });
+
+  it("does not call the map live", () => {
+    renderHero();
+    expect(screen.getByText("Compute Atlas")).toBeInTheDocument();
+    expect(screen.queryByText(/live registry/i)).toBeNull();
+  });
+
   it("does not label the panel with the map-point count", () => {
     renderHero();
-    expect(screen.queryByText(/\bsites\b/)).toBeNull();
+    expect(screen.queryByText(/\d[\d,]*\s+sites\b/)).toBeNull();
   });
 
   it("lists all five statuses without point counts", () => {
@@ -74,9 +91,9 @@ describe("HeroSection — facility-field slot", () => {
   it("describes the map for screen readers outside the aria-hidden slot", () => {
     const { container } = renderHero();
     const slot = container.querySelector('[data-slot="facility-field"]');
-    const sentence = screen.getByText(/Map of .* Compute Atlas facilities, colored by status as listed below\./);
+    const sentence = screen.getByText(/Map of U\.S\. facilities in Compute Atlas as of .*, colored by status as listed below\./);
     expect(sentence).toHaveClass("sr-only");
-    expect(sentence).toHaveTextContent(ATLAS_STATS.facilities.toLocaleString("en-US"));
+    expect(sentence).toHaveTextContent(`as of ${snapshotDate}`);
     expect(slot.contains(sentence)).toBe(false);
   });
 });

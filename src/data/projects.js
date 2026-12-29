@@ -37,11 +37,18 @@ const ATLAS_COMMITS_AS_OF = asOfDate(REPO_FACTS.computeAtlas.commitsAsOf, { mont
  * @property {string[]} [stats]           - Short stat labels shown on the card
  * @property {string}   [heroImage]       - Showcase hero image path (PNG/JPEG fallback)
  * @property {string}   [heroImageWebp]   - Optional WebP variant of heroImage, served via <picture>
+ * @property {string}   [heroImageAlt]    - Alt text for heroImage
  * @property {string}   [dateAdded]       - ISO date the project was first added; feeds RSS pubDate + sitemap lastmod
  * @property {{label: string, value: string}[]} [highlights] - Hairline stat strip (mono figure + tracked label); showcase-only
  * @property {{title: string, body: string}[]}  [sections]   - Long-form case-study sections (title + body); showcase-only
  * @property {{name: string, url: string, detail: string}[]} [citedBy] - External projects that cite this one; showcase-only
  */
+
+// Null when the feed gives no state count (the caller's filter drops it).
+export function statesChip({ states, canadianProvinces, canadianTerritories }) {
+  if (states == null) return null;
+  return `${states} States${canadianProvinces + canadianTerritories > 0 ? " + Canada" : ""}`;
+}
 
 /** @type {Project[]} */
 const projects = [
@@ -51,8 +58,8 @@ const projects = [
     dateAdded: "2026-07-08",
     title: "Compute Atlas",
     description:
-      `A full-stack data product I designed and shipped solo: a source-cited tracker of U.S. grid-scale compute — ${ATLAS_STATS.facilities.toLocaleString("en-US")} facilities across ${ATLAS_STATS.coverage}, spanning hyperscale and AI campuses, crypto-mining sites, and the dedicated power generation contracted to feed them. A public MapLibre GL map and per-facility dossiers sit on Neon Postgres, with transactional email, a rate-limited intake form, a scheduled discovery pipeline, and CI. Every record cites a public source and carries an explicit confidence level. The dataset is cited by Erin Brockovich's data center reporting map and by Power To The People. Built on ${ATLAS_STATS.stack}; its data is licensed CC BY 4.0. It is free to browse and cite; journalists, researchers, and institutions can request the full dataset. Live at compute-atlas.com.`,
-    summary: "Full-stack data product, designed and shipped solo: a source-cited tracker of U.S. data centers and power, cited by Erin Brockovich's map.",
+      `A full-stack data product I designed and shipped solo: a source-cited tracker of U.S. and Canadian grid-scale compute — ${ATLAS_STATS.facilities.toLocaleString("en-US")} facilities across ${ATLAS_STATS.coverage}, spanning hyperscale and AI campuses, crypto-mining sites, and the dedicated power generation contracted to feed them. A public MapLibre GL map and per-facility dossiers sit on Neon Postgres, with transactional email, a rate-limited intake form, a scheduled discovery pipeline, and CI. Every record cites a public source and carries an explicit confidence level. The dataset is cited by Erin Brockovich's data center reporting map and by Power To The People. Built on ${ATLAS_STATS.stack}; its data is licensed CC BY 4.0. It is free to browse and cite; journalists, researchers, and institutions can request the full dataset. Live at compute-atlas.com.`,
+    summary: "Full-stack data product, designed and shipped solo: a source-cited tracker of U.S. and Canadian data centers and power, cited by Erin Brockovich's map.",
     tech: ["Next.js 16", "React 19", "TypeScript", "MapLibre GL", "Neon Postgres", "Drizzle", "Resend", "Vitest", "Playwright", "GitHub Actions", "Vercel"],
     icon: Map,
     color: "amber",
@@ -63,10 +70,11 @@ const projects = [
     link: "https://www.compute-atlas.com",
     heroImage: "/media/compute-atlas.png",
     heroImageWebp: "/media/compute-atlas.webp",
+    heroImageAlt: "Compute Atlas homepage on 25 December 2026: the question How much power is planned near your state, county or town, over an engraved relief map of the United States",
     stats: [
       `${ATLAS_STATS.facilities.toLocaleString("en-US")} Facilities`,
       `${ATLAS_STATS.operationalGw} GW Operational`,
-      ATLAS_STATS.states != null && `${ATLAS_STATS.states} States`,
+      statesChip(ATLAS_STATS),
       `${ATLAS_STATS.plannedGw} GW Planned`,
       "CC BY 4.0 data",
     ].filter(Boolean),
