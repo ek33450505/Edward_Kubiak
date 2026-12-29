@@ -276,7 +276,17 @@ const CASES = [
     0,
     [],
   ],
-  ["a big number jump", (d) => ed(d, "src/data/atlasStats.js", (m) => { m.ATLAS_STATS.states = 80; }), 3, ["BOUND_NUMBER"]],
+  [
+    "a big number jump",
+    (d) => {
+      // Own starting value: the live `states` is null when the feed has a code we don't know.
+      ed(d, "src/data/atlasStats.js", (m) => { m.ATLAS_STATS.states = 50; });
+      git(d, "commit", "-q", "--allow-empty", "-am", "fixture");
+      ed(d, "src/data/atlasStats.js", (m) => { m.ATLAS_STATS.states = 80; });
+    },
+    3,
+    ["BOUND_NUMBER"],
+  ],
   ["a small number jump", (d) => ed(d, "src/data/atlasStats.js", (m) => { m.ATLAS_STATS.territories = 20; }), 3, ["BOUND_NUMBER"]],
   ["atlas-points w changed", (d) => ed(d, "public/atlas-points.json", (v) => { v.w += 1; }), 3, ["BOUND_NUMBER"]],
   ["ATLAS_POINTS.h changed", (d) => ed(d, "src/data/atlasPoints.js", (m) => { m.ATLAS_POINTS.h += 1; }), 3, ["BOUND_NUMBER"]],

@@ -22,6 +22,15 @@ const FacilityField = lazy(loadFacilityField);
 
 const STATUSES = Object.keys(STATUS_STYLE);
 
+// The points feed is gone, so the map is a frozen U.S.-only snapshot: date it. Formatted in UTC
+// (a date-only string parses as UTC midnight).
+const MAP_AS_OF = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+}).format(new Date(ATLAS_POINTS.asOf));
+
 function FacilityFieldSlot() {
   const [mounted, setMounted] = useState(false);
   const [ready, setReady] = useState(false);
@@ -47,7 +56,7 @@ function FacilityFieldSlot() {
       className="panel overflow-hidden"
     >
       <div className="panel-head min-w-0 gap-x-3">
-        <span>Compute Atlas · Live registry</span>
+        <span>Compute Atlas</span>
         <span className="whitespace-nowrap tabular-nums text-foreground">{facilities} facilities</span>
       </div>
       {/* Aspect ratio comes from the bundled summary: the canvas mounts without layout shift. */}
@@ -68,7 +77,7 @@ function FacilityFieldSlot() {
         )}
       </div>
       <p className="sr-only">
-        Map of {facilities} Compute Atlas facilities, colored by status as listed below.
+        Map of U.S. facilities in Compute Atlas as of {MAP_AS_OF}, colored by status as listed below.
       </p>
       {/* role="list" restores list semantics that Safari/VoiceOver drops for list-none. */}
       {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- list semantics are kept when list-style is none (Safari/VoiceOver) */}
@@ -85,7 +94,10 @@ function FacilityFieldSlot() {
         ))}
       </ul>
       <div className="flex flex-wrap items-center justify-between gap-x-4 border-t border-border px-4 py-1 font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
-        <span>{ATLAS_STATS.coverage}</span>
+        <div className="flex min-w-0 flex-col gap-0.5 py-2">
+          <span>{ATLAS_STATS.coverage}</span>
+          <span>{`Map: U.S. sites, ${MAP_AS_OF}`}</span>
+        </div>
         <a
           href="https://www.compute-atlas.com"
           target="_blank"

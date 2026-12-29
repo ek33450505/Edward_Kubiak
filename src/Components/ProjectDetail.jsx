@@ -77,7 +77,7 @@ function ProjectDetail() {
   const groupLabel = GROUP_LABELS[project.group] ?? project.category;
   const hasOutLinks = Boolean(project.github || project.link || project.dataset);
   // Hero assets are 1600x1000 (compute-atlas is the only one today); revisit if another is added.
-  const heroAlt = `${project.title} interface — interactive map view`;
+  const heroAlt = project.heroImageAlt ?? `${project.title} interface — interactive map view`;
 
   return (
     <div className="min-h-page py-20">
@@ -187,8 +187,8 @@ function ProjectDetail() {
                   className="block h-auto w-full"
                   loading="lazy"
                   decoding="async"
-                  width="1600"
-                  height="1000"
+                  width="1424"
+                  height="890"
                 />
               </picture>
             </figure>

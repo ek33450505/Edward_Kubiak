@@ -15,7 +15,7 @@ it, because the judgment, the verification and the consequences all stayed put.
   record the system acts on: full-text search (`cast ask`), signed SHA-256 audit
   receipts (`cast ledger --verify`), telemetry-driven cost prediction (`cast predict`).
 - **[Compute Atlas](https://compute-atlas.com)** — a source-cited tracker of the
-  U.S. grid-scale compute buildout: data centers, crypto mining, and the dedicated
+  U.S. and Canadian grid-scale compute buildout: data centers, crypto mining, and the dedicated
   power generation contracted to feed them. Free to browse and cite under CC BY 4.0;
   journalists, researchers and institutions can request the full dataset.
 - **Agent-reliability tools** — deterministic and zero-LLM: `misfire` asks which of

@@ -54,16 +54,24 @@ const US_STATES = new Set(
 );
 const TERRITORIES = new Set(["AS", "GU", "MP", "PR", "VI", "UM"]);
 
-// The API's `states` is a jurisdiction count (50 states + DC + territories), so
-// "N states" is only true when derived from stateCodes. Without stateCodes we
-// take the conservative path (no state count, jurisdiction wording).
+const CANADIAN_PROVINCES = new Set("AB BC MB NB NL NS ON PE QC SK".split(" "));
+const CANADIAN_TERRITORIES = new Set(["NT", "NU", "YT"]);
+const isKnownCode = (c) =>
+  c === "DC" || [US_STATES, TERRITORIES, CANADIAN_PROVINCES, CANADIAN_TERRITORIES].some((set) => set.has(c));
+
+// The API's `states` is a jurisdiction count (states, DC, territories and Canadian
+// provinces), so "N states" is only true when derived from stateCodes. Without
+// usable stateCodes, or with any code we don't know, we take the conservative path
+// (no state count, "N jurisdictions" with no country named).
 function conservativeCoverage(raw) {
   return {
     states: null,
     hasDc: false,
     territories: 0,
+    canadianProvinces: 0,
+    canadianTerritories: 0,
     jurisdictions: raw.states,
-    coverage: `${raw.states} U.S. jurisdictions`,
+    coverage: `${raw.states} jurisdictions`,
   };
 }
 
@@ -74,17 +82,36 @@ function deriveCoverage(raw) {
     return conservativeCoverage(raw);
   }
   const codes = raw.stateCodes;
+  if (!codes.every(isKnownCode)) return conservativeCoverage(raw);
   const states = codes.filter((c) => US_STATES.has(c)).length;
   const hasDc = codes.includes("DC");
   const territories = codes.filter((c) => TERRITORIES.has(c)).length;
+  const canadianProvinces = codes.filter((c) => CANADIAN_PROVINCES.has(c)).length;
+  const canadianTerritories = codes.filter((c) => CANADIAN_TERRITORIES.has(c)).length;
+  // "U.S." is only needed to tell territories apart once Canada is in the list.
+  const usPrefix = canadianProvinces + canadianTerritories > 0 ? "U.S. " : "";
+  const counted = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   const parts = [];
   if (states > 0) parts.push(`${states} states`);
   if (hasDc) parts.push("DC");
-  if (territories > 0) parts.push(`${territories} ${territories === 1 ? "territory" : "territories"}`);
+  if (territories > 0) parts.push(counted(territories, `${usPrefix}territory`, `${usPrefix}territories`));
+  if (canadianProvinces > 0) {
+    parts.push(counted(canadianProvinces, "Canadian province", "Canadian provinces"));
+  }
+  if (canadianTerritories > 0) {
+    parts.push(counted(canadianTerritories, "Canadian territory", "Canadian territories"));
+  }
   if (parts.length === 0) return conservativeCoverage(raw);
   const coverage =
     parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
-  return { states, hasDc, territories, jurisdictions: codes.length, coverage };
+  return { states, hasDc, territories, canadianProvinces, canadianTerritories, jurisdictions: codes.length, coverage };
+}
+
+// On Actions, surface it on the run summary: a quiet log line hid a month of stale figures.
+function warn(title, detail) {
+  const message = `[sync-atlas-stats] ${detail}`;
+  if (process.env.GITHUB_ACTIONS) console.log(`::warning title=${title}::${message}`);
+  else console.warn(message);
 }
 
 const isNonNegNumber = (n) => typeof n === "number" && Number.isFinite(n) && n >= 0;
@@ -103,7 +130,9 @@ export function isValidRaw(raw) {
     if (!Array.isArray(raw.stateCodes)) return false;
     const codes = raw.stateCodes;
     if (codes.length !== raw.states) return false;
-    if (!codes.every((c) => typeof c === "string" && (US_STATES.has(c) || c === "DC" || TERRITORIES.has(c)))) {
+    // Shape only: a new jurisdiction must not silently freeze the feed (deriveCoverage
+    // handles codes it doesn't know).
+    if (!codes.every((c) => typeof c === "string" && /^[A-Z]{2}$/.test(c))) {
       return false;
     }
     if (new Set(codes).size !== codes.length) return false;
@@ -155,9 +184,14 @@ async function main() {
   // 3. Select one whole valid source (canonical > base > fallback).
   const { source, raw: merged } = selectSource(canonical, base, FALLBACK);
   if (canonical && source !== "canonical") {
-    console.warn("[sync-atlas-stats] canonical fetched but failed validation — rejected");
+    warn("Atlas stats rejected", "canonical fetched but failed validation — rejected");
   } else if (!canonical) {
-    console.warn("[sync-atlas-stats] canonical unreachable");
+    warn("Atlas stats unreachable", "canonical unreachable");
+  }
+  // Safe to name them: isValidRaw limits every code to two capital letters.
+  const unknown = (merged.stateCodes ?? []).filter((c) => !isKnownCode(c));
+  if (unknown.length > 0) {
+    warn("Atlas stats unknown codes", `unknown jurisdiction code${unknown.length === 1 ? "" : "s"}: ${unknown.join(", ")}`);
   }
   console.log("[sync-atlas-stats] using source:", source, "· count", merged.count, "· states", merged.states);
 
